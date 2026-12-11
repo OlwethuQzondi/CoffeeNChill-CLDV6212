@@ -1,83 +1,105 @@
+// ============================================================================
+// Project:     CoffeeNChill Canteen Management System (CLDV6212 PoE - Part 3 update)
+// File:        CoffeeNChill.Gateway/Program.cs
+// Author:      Aphiwe Njabulo Ndlovu (ST10449855) -  (Gateway & VPS)
+// Collaborator: Olwethu Qiniso Zondi (ST10447525) -  (Functions & Storage)
+// Disclosure:  AI assistance was used solely for structuring and formatting;
+//              JWT authentication, RBAC, and Swagger configuration were verified
+//              by the author.
+// References:  Microsoft Learn, "Configure JWT bearer authentication in
+//              ASP.NET Core" (https://learn.microsoft.com/en-us/aspnet/core/
+//              security/authentication/jwt-authn); Microsoft Learn, "ASP.NET
+//              Core web API documentation with Swagger / OpenAPI"
+//              (https://learn.microsoft.com/en-us/aspnet/core/tutorials/
+//              getting-started-with-swashbuckle)
+// ============================================================================
+
+using System;
+using System.IO;
+using System.Reflection;
+using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
-using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// 1. Add Controllers
 builder.Services.AddControllers();
+builder.Services.AddEndpointsApiExplorer();
 
-// 2. Configure JWT Authentication
-var jwtSettings = builder.Configuration.GetSection("Jwt");
-var secretKey = jwtSettings["Key"] ?? "SuperSecretKeyDefaultForDevelopmentOnly12345!";
-var keyBytes = Encoding.UTF8.GetBytes(secretKey);
-
-builder.Services.AddAuthentication(options =>
+builder.Services.AddSwaggerGen(options =>
 {
-    options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
-    options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
-})
-.AddJwtBearer(options =>
-{
-    options.TokenValidationParameters = new TokenValidationParameters
+    options.SwaggerDoc("v1", new OpenApiInfo
     {
-        ValidateIssuer = true,
-        ValidateAudience = true,
-        ValidateLifetime = true,
-        ValidateIssuerSigningKey = true,
-        ValidIssuer = jwtSettings["Issuer"] ?? "CoffeeNChillGateway",
-        ValidAudience = jwtSettings["Audience"] ?? "CoffeeNChillUsers",
-        IssuerSigningKey = new SymmetricSecurityKey(keyBytes)
+        Title = "CoffeeNChill API Gateway",
+        Version = "v1",
+        Description = "API Gateway for CoffeeNChill with JWT Bearer authentication and Role-Based Access Control (Admin, Staff, Customer)."
+    });
+
+    string xmlFilename = $"{Assembly.GetExecutingAssembly().GetName().Name}.xml";
+    string xmlPath = Path.Combine(AppContext.BaseDirectory, xmlFilename);
+    if (File.Exists(xmlPath))
+    {
+        options.IncludeXmlComments(xmlPath);
+    }
+
+    var jwtSecurityScheme = new OpenApiSecurityScheme
+    {
+        Name = "Authorization",
+        Description = "Enter your JWT token below (or 'Bearer <token>').",
+        In = ParameterLocation.Header,
+        Type = SecuritySchemeType.Http,
+        Scheme = "bearer",
+        BearerFormat = "JWT",
+        Reference = new OpenApiReference
+        {
+            Id = JwtBearerDefaults.AuthenticationScheme,
+            Type = ReferenceType.SecurityScheme
+        }
     };
+
+    options.AddSecurityDefinition(jwtSecurityScheme.Reference.Id, jwtSecurityScheme);
+    options.AddSecurityRequirement(new OpenApiSecurityRequirement
+    {
+        { jwtSecurityScheme, Array.Empty<string>() }
+    });
 });
+
+string jwtKey = builder.Configuration["Jwt:Key"]
+    ?? Environment.GetEnvironmentVariable("Jwt__Key")
+    ?? "SuperSecretKeyDefaultForDevelopmentOnly12345!";
+string jwtIssuer = builder.Configuration["Jwt:Issuer"] ?? "CoffeeNChillGateway";
+string jwtAudience = builder.Configuration["Jwt:Audience"] ?? "CoffeeNChillUsers";
+
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidateAudience = true,
+            ValidateLifetime = true,
+            ValidateIssuerSigningKey = true,
+            ValidIssuer = jwtIssuer,
+            ValidAudience = jwtAudience,
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)),
+            RoleClaimType = "role"
+        };
+    });
 
 builder.Services.AddAuthorization();
 
-// 3. Configure Swagger/OpenAPI with JWT Bearer support
-builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen(c =>
-{
-    c.SwaggerDoc("v1", new OpenApiInfo { Title = "CoffeeNChill API Gateway", Version = "v1" });
-
-    // Define the BearerAuth scheme that's in use
-    c.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
-    {
-        Description = "JWT Authorization header using the Bearer scheme. Example: \"Authorization: Bearer {token}\"",
-        Name = "Authorization",
-        In = ParameterLocation.Header,
-        Type = SecuritySchemeType.ApiKey,
-        Scheme = "Bearer"
-    });
-
-    c.AddSecurityRequirement(new OpenApiSecurityRequirement
-    {
-        {
-            new OpenApiSecurityScheme
-            {
-                Reference = new OpenApiReference
-                {
-                    Type = ReferenceType.SecurityScheme,
-                    Id = "Bearer"
-                }
-            },
-            Array.Empty<string>()
-        }
-    });
-});
-
 var app = builder.Build();
 
-// 4. Configure the HTTP request pipeline
-if (app.Environment.IsDevelopment())
+app.UseSwagger();
+app.UseSwaggerUI(options =>
 {
-    app.UseSwagger();
-    app.UseSwaggerUI();
-}
+    options.SwaggerEndpoint("/swagger/v1/swagger.json", "CoffeeNChill API Gateway v1");
+    options.RoutePrefix = "swagger";
+});
 
-app.UseHttpsRedirection();
-
-// Must be in correct order: Authentication BEFORE Authorization
 app.UseAuthentication();
 app.UseAuthorization();
 

@@ -1,0 +1,66 @@
+﻿# ============================================================================
+# Project:     CoffeeNChill Canteen Management System (CLDV6212 PoE - Part 3 updated)
+# File:        CoffeeNChill.Gateway/docker-compose.yml
+# Author:      Aphiwe Njabulo Ndlovu (ST10449855) -  (Gateway & VPS)
+# Collaborator: Olwethu Qiniso Zondi (ST10447525) - (Functions & Storage)
+# Disclosure:  AI assistance was used solely for structuring and formatting;
+#              VPS container deployment was verified by the author.
+# References:  Docker, "Overview of Docker Compose," Docker Documentation.
+#              Available: https://docs.docker.com/compose/
+# ============================================================================
+
+services:
+  azurite:
+    image: mcr.microsoft.com/azure-storage/azurite:latest
+    container_name: coffeenchill-vps-azurite
+    ports:
+      - "10000:10000"
+      - "10001:10001"
+      - "10002:10002"
+    volumes:
+      - vps-azurite-data:/data
+    networks:
+      - coffeenchill-vps-net
+    restart: unless-stopped
+
+  functions:
+    image: zondirite/coffeenchill-functions:v2.0
+    container_name: coffeenchill-vps-functions
+    ports:
+      - "7111:80"
+    environment:
+      - AzureWebJobsStorage=DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://azurite:10000/devstoreaccount1;QueueEndpoint=http://azurite:10001/devstoreaccount1;TableEndpoint=http://azurite:10002/devstoreaccount1;
+      - FUNCTIONS_WORKER_RUNTIME=dotnet-isolated
+    depends_on:
+      - azurite
+    networks:
+      - coffeenchill-vps-net
+    restart: unless-stopped
+
+  gateway:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: coffeenchill-vps-gateway
+    ports:
+      - "8080:8080"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+      - ASPNETCORE_URLS=http://+:8080
+      - AzureStorage__ConnectionString=DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://azurite:10000/devstoreaccount1;QueueEndpoint=http://azurite:10001/devstoreaccount1;TableEndpoint=http://azurite:10002/devstoreaccount1;
+      - Jwt__Key=${JWT_KEY:-ChangeThisProductionJwtSigningKeyToAStrongSecret123!}
+      - Jwt__Issuer=CoffeeNChillGateway
+      - Jwt__Audience=CoffeeNChillUsers
+    depends_on:
+      - azurite
+      - functions
+    networks:
+      - coffeenchill-vps-net
+    restart: unless-stopped
+
+volumes:
+  vps-azurite-data:
+
+networks:
+  coffeenchill-vps-net:
+    driver: bridge
