@@ -246,6 +246,11 @@ docker run -d -p 7111:8080 --name coffeenchill-app zondirite/coffeenchill-functi
   <li>[x] Dockerfile verified using a multi-stage build pattern and tagged as <code>v2.0</code>.</li>
   <li>[x] Local environment configured to run on port <code>7111</code> with Azurite emulation.</li>
 </ul>
+<h2>🎥 Demonstration Video</h2>
+
+<ul>
+  <li><strong>YouTube Video:</strong> <a href="https://youtu.be/pl3XolGYPx0">Watch the CoffeeNChill API Demonstration</a></li>
+</ul>
 
 <h2>📚 References</h2>
 
