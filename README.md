@@ -251,43 +251,65 @@ docker run -d -p 7111:8080 --name coffeenchill-app zondirite/coffeenchill-functi
 
 <ol>
   <li>
-    Microsoft Corporation. (2024).
-    <em>Azure Functions .NET isolated process guide.</em>
-    Microsoft Learn.
+    Microsoft Learn. (2024).
+    <em>Guide for running C# Azure Functions in an isolated worker process.</em>
     Available at:
     <a href="https://learn.microsoft.com/en-us/azure/azure-functions/dotnet-isolated-process-guide">https://learn.microsoft.com/en-us/azure/azure-functions/dotnet-isolated-process-guide</a>
-    (Accessed 12 October 2026).
   </li>
   <li>
-    Microsoft Corporation. (2024).
+    Microsoft Learn. (2024).
     <em>Get started with Azure Table storage and the Azure Storage Table SDK for .NET.</em>
-    Microsoft Learn.
     Available at:
     <a href="https://learn.microsoft.com/en-us/azure/storage/tables/table-storage-quickstart-dotnet">https://learn.microsoft.com/en-us/azure/storage/tables/table-storage-quickstart-dotnet</a>
-    (Accessed 12 October 2026).
   </li>
   <li>
-    Microsoft Corporation. (2024).
+    Microsoft Learn. (2024).
     <em>How to use Azure Queue storage from .NET.</em>
-    Microsoft Learn.
     Available at:
     <a href="https://learn.microsoft.com/en-us/azure/storage/queues/storage-dotnet-how-to-use-queues">https://learn.microsoft.com/en-us/azure/storage/queues/storage-dotnet-how-to-use-queues</a>
-    (Accessed 12 October 2026).
+  </li>
+  <li>
+    Microsoft Learn. (2024).
+    <em>Quickstart: Azure Blob Storage library for .NET.</em>
+    Available at:
+    <a href="https://learn.microsoft.com/en-us/azure/storage/blobs/storage-quickstart-blobs-dotnet">https://learn.microsoft.com/en-us/azure/storage/blobs/storage-quickstart-blobs-dotnet</a>
+  </li>
+  <li>
+    Microsoft Learn. (2024).
+    <em>Configure JWT bearer authentication in ASP.NET Core.</em>
+    Available at:
+    <a href="https://learn.microsoft.com/en-us/aspnet/core/security/authentication/jwt-authn">https://learn.microsoft.com/en-us/aspnet/core/security/authentication/jwt-authn</a>
+  </li>
+  <li>
+    Microsoft Learn. (2024).
+    <em>Role-based authorization in ASP.NET Core.</em>
+    Available at:
+    <a href="https://learn.microsoft.com/en-us/aspnet/core/security/authorization/roles">https://learn.microsoft.com/en-us/aspnet/core/security/authorization/roles</a>
+  </li>
+  <li>
+    Microsoft Learn. (2024).
+    <em>ASP.NET Core web API documentation with Swagger / OpenAPI.</em>
+    Available at:
+    <a href="https://learn.microsoft.com/en-us/aspnet/core/tutorials/getting-started-with-swashbuckle">https://learn.microsoft.com/en-us/aspnet/core/tutorials/getting-started-with-swashbuckle</a>
   </li>
   <li>
     Docker Inc. (2024).
-    <em>Docker Compose Overview.</em>
+    <em>Overview of Docker Compose.</em>
     Docker Documentation.
     Available at:
     <a href="https://docs.docker.com/compose/">https://docs.docker.com/compose/</a>
-    (Accessed 12 October 2026).
   </li>
   <li>
     Postman Inc. (2024).
-    <em>Writing tests in Postman.</em>
+    <em>Write scripts to test API responses in Postman.</em>
     Postman Learning Center.
     Available at:
     <a href="https://learning.postman.com/docs/writing-scripts/test-scripts/">https://learning.postman.com/docs/writing-scripts/test-scripts/</a>
-    (Accessed 12 October 2026).
+  </li>
+  <li>
+    GitHub Docs. (2024).
+    <em>GitHub Actions documentation.</em>
+    Available at:
+    <a href="https://docs.github.com/en-us/actions">https://docs.github.com/en-us/actions</a>
   </li>
 </ol>
