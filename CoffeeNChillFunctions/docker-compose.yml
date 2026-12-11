@@ -1,8 +1,17 @@
-﻿# IEEE Citation:
-# [1] Docker, "Overview of Docker Compose," Docker Documentation, 2024.
-#     Available: https://docs.docker.com/compose/
-# [2] Microsoft, "Azurite emulator for local Azure Storage development," Microsoft Learn, 2024.
-#     Available: https://learn.microsoft.com/en-us/azure/storage/common/storage-use-azurite
+﻿# ============================================================================
+# Project:     CoffeeNChill Canteen Management System (CLDV6212 PoE - Part 2 Update)
+# File:        CoffeeNChillFunctions/docker-compose.yml
+# Author:      Olwethu Qiniso Zondi (ST10447525) -  (Functions & Storage)
+# Collaborator: Aphiwe Njabulo Ndlovu (ST10449855) -  (Gateway & VPS)
+# Disclosure:  AI assistance was used solely for code structuring and formatting;
+#              container orchestration and image publishing were verified by the author.
+# References:
+#   [1] Docker, "Overview of Docker Compose," Docker Documentation.
+#       Available: https://docs.docker.com/compose/
+#   [2] Microsoft, "Azurite emulator for local Azure Storage development,"
+#       Microsoft Learn.
+#       Available: https://learn.microsoft.com/en-us/azure/storage/common/storage-use-azurite
+# ============================================================================
 
 services:
   azurite:
@@ -12,21 +21,30 @@ services:
       - "10000:10000"
       - "10001:10001"
       - "10002:10002"
+    volumes:
+      - azurite-data:/data
     networks:
       - coffeenchill-net
+    restart: unless-stopped
 
   functions:
-    build: .
     image: zondirite/coffeenchill-functions:v2.0
     container_name: coffeenchill-app
     ports:
       - "7111:80"
     environment:
       - AzureWebJobsStorage=DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://azurite:10000/devstoreaccount1;QueueEndpoint=http://azurite:10001/devstoreaccount1;TableEndpoint=http://azurite:10002/devstoreaccount1;
+      - AzureCustomStorage=DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://azurite:10000/devstoreaccount1;QueueEndpoint=http://azurite:10001/devstoreaccount1;TableEndpoint=http://azurite:10002/devstoreaccount1;
+      - FUNCTIONS_WORKER_RUNTIME=dotnet-isolated
+      - AzureFunctionsJobHost__Logging__Console__IsEnabled=true
     depends_on:
       - azurite
     networks:
       - coffeenchill-net
+    restart: unless-stopped
+
+volumes:
+  azurite-data:
 
 networks:
   coffeenchill-net:
