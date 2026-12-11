@@ -1,99 +1,190 @@
-﻿using Azure;
-using Azure.Data.Tables;
-using Azure.Storage.Queues;
-using CoffeeNChillFunctions.DTOs;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.Azure.Functions.Worker;
-using Microsoft.Extensions.Logging;
+﻿// ============================================================================
+// Project:     CoffeeNChill Canteen Management System (CLDV6212 PoE)
+// File:        CoffeeNChillFunctions/OrderQueueFunctions.cs
+// Author:      Olwethu Qiniso Zondi (ST10447525) -  (Functions & Storage)
+// Collaborator: Aphiwe Njabulo Ndlovu (ST10449855) -  (Gateway & VPS)
+// Disclosure:  AI assistance was used solely for code structuring and formatting;
+//              endpoint logic, validation, and testing were completed by the author.
+// References:  Microsoft Learn, "How to use Azure Queue storage from .NET"
+//              (https://learn.microsoft.com/en-us/azure/storage/queues/
+//              storage-dotnet-how-to-use-queues); Microsoft Learn, "Get started
+//              with Azure Table storage" (https://learn.microsoft.com/en-us/
+//              azure/storage/tables/table-storage-quickstart-dotnet)
+// ============================================================================
+
 using System;
 using System.IO;
+using System.Net;
 using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
+using Azure;
+using Azure.Data.Tables;
+using Azure.Storage.Queues;
+using CoffeeNChillFunctions.DTOs;
+using CoffeeNChillFunctions.Models;
+using Microsoft.Azure.Functions.Worker;
+using Microsoft.Azure.Functions.Worker.Http;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 
-public class OrderQueueFunctions
+namespace CoffeeNChillFunctions
 {
-    private readonly ILogger<OrderQueueFunctions> _logger;
-    private readonly string _storageConnectionString = Environment.GetEnvironmentVariable("AzureWebJobsStorage");
-
-    public OrderQueueFunctions(ILogger<OrderQueueFunctions> logger)
+    public class OrderQueueFunctions
     {
-        _logger = logger;
-    }
+        private readonly ILogger<OrderQueueFunctions> _logger;
+        private readonly string _connectionString;
+        private const string QueueName = "order-processing-queue";
+        private const string OrdersTableName = "Orders";
 
-    [Function("SendOrderToQueue")]
-    public async Task<IActionResult> Run(
-        [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "orders")] HttpRequest req)
-    {
-        string requestBody = await new StreamReader(req.Body).ReadToEndAsync();
-        var order = JsonSerializer.Deserialize<OrderMessageDto>(requestBody);
-
-        if (order == null || string.IsNullOrWhiteSpace(order.CoffeeItem))
+        public OrderQueueFunctions(IConfiguration configuration, ILogger<OrderQueueFunctions> logger)
         {
-            return new BadRequestObjectResult("Invalid order details.");
+            _logger = logger;
+            _connectionString = configuration["AzureWebJobsStorage"]
+                ?? Environment.GetEnvironmentVariable("AzureWebJobsStorage")
+                ?? "UseDevelopmentStorage=true";
         }
 
-        // 1. Save to Table Storage using OrderId as both PartitionKey and RowKey for instant indexing
-        var tableClient = new TableClient(_storageConnectionString, "CoffeeOrders");
-        await tableClient.CreateIfNotExistsAsync();
-
-        var entity = new TableEntity(order.OrderId, order.OrderId)
+        [Function("SendOrderToQueue")]
+        public async Task<HttpResponseData> Run(
+            [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "orders/queue")] HttpRequestData req)
         {
-            { "CustomerName", order.CustomerName },
-            { "CoffeeItem", order.CoffeeItem },
-            { "Quantity", order.Quantity },
-            { "Status", "Order received" }, // Initial barista lifecycle status
-            { "OrderDate", DateTime.UtcNow }
-        };
-        await tableClient.UpsertEntityAsync(entity);
+            _logger.LogInformation("Received request to enqueue order on {QueueName}.", QueueName);
 
-        // 2. Base64 encode queue payload
-        var queueClient = new QueueClient(_storageConnectionString, "order-queue");
-        await queueClient.CreateIfNotExistsAsync();
+            OrderDto? order;
+            try
+            {
+                string requestBody = await new StreamReader(req.Body).ReadToEndAsync();
+                order = JsonSerializer.Deserialize<OrderDto>(requestBody, new JsonSerializerOptions
+                {
+                    PropertyNameCaseInsensitive = true
+                });
+            }
+            catch (JsonException ex)
+            {
+                _logger.LogWarning(ex, "Invalid JSON payload received for order queue.");
+                var badJson = req.CreateResponse(HttpStatusCode.BadRequest);
+                await badJson.WriteAsJsonAsync(new { error = "Malformed JSON order payload." });
+                return badJson;
+            }
 
-        string jsonPayload = JsonSerializer.Serialize(order);
-        byte[] plainTextBytes = Encoding.UTF8.GetBytes(jsonPayload);
-        string base64Payload = Convert.ToBase64String(plainTextBytes);
-        await queueClient.SendMessageAsync(base64Payload);
+            if (order == null ||
+                string.IsNullOrWhiteSpace(order.CustomerName) ||
+                order.SelectedItemSKUs.Count == 0 ||
+                order.TotalPrice <= 0)
+            {
+                var badRequest = req.CreateResponse(HttpStatusCode.BadRequest);
+                await badRequest.WriteAsJsonAsync(new
+                {
+                    error = "Invalid order payload. customerName, non-empty selectedItemSKUs, and totalPrice > 0 are required."
+                });
+                return badRequest;
+            }
 
-        _logger.LogInformation($"Order {order.OrderId} stored in table and queued via Base64.");
+            order.OrderId = string.IsNullOrWhiteSpace(order.OrderId)
+                ? $"ORD-{DateTime.UtcNow:yyyyMMdd}-{Guid.NewGuid().ToString("N")[..6].ToUpperInvariant()}"
+                : order.OrderId.Trim();
 
-        return new OkObjectResult(new { status = "Order queued successfully", orderId = order.OrderId });
-    }
+            order.OrderTimestamp = string.IsNullOrWhiteSpace(order.OrderTimestamp)
+                ? DateTime.UtcNow.ToString("O")
+                : order.OrderTimestamp;
 
-    [Function("UpdateOrderStatus")]
-    public async Task<IActionResult> UpdateStatus(
-        [HttpTrigger(AuthorizationLevel.Anonymous, "put", Route = "orders/{orderId}/status")] HttpRequest req,
-        string orderId)
-    {
-        string requestBody = await new StreamReader(req.Body).ReadToEndAsync();
-        var data = JsonSerializer.Deserialize<JsonElement>(requestBody);
+            try
+            {
+                var queueClient = new QueueClient(_connectionString, QueueName);
+                await queueClient.CreateIfNotExistsAsync();
 
-        if (!data.TryGetProperty("status", out var statusProp) || string.IsNullOrWhiteSpace(statusProp.GetString()))
-        {
-            return new BadRequestObjectResult("Status property is required.");
+                string jsonPayload = JsonSerializer.Serialize(order);
+                string encodedPayload = Convert.ToBase64String(Encoding.UTF8.GetBytes(jsonPayload));
+                await queueClient.SendMessageAsync(encodedPayload);
+
+                _logger.LogInformation("Order {OrderId} queued to {QueueName}.", order.OrderId, QueueName);
+
+                var created = req.CreateResponse(HttpStatusCode.Accepted);
+                await created.WriteAsJsonAsync(new
+                {
+                    message = "Order queued for processing.",
+                    queue = QueueName,
+                    order
+                });
+                return created;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to enqueue order {OrderId} to {QueueName}.", order.OrderId, QueueName);
+                var errorResponse = req.CreateResponse(HttpStatusCode.InternalServerError);
+                await errorResponse.WriteAsJsonAsync(new { error = "Failed to enqueue order message." });
+                return errorResponse;
+            }
         }
 
-        string newStatus = statusProp.GetString();
-        var tableClient = new TableClient(_storageConnectionString, "CoffeeOrders");
-
-        await tableClient.CreateIfNotExistsAsync();
-
-        try
+        [Function("UpdateOrderStatus")]
+        public async Task<HttpResponseData> UpdateStatus(
+            [HttpTrigger(AuthorizationLevel.Anonymous, "put", Route = "orders/{orderId}/status")] HttpRequestData req,
+            string orderId)
         {
-            // Direct point-lookup using PartitionKey & RowKey (Fastest & direct)
-            var response = await tableClient.GetEntityAsync<TableEntity>(orderId, orderId);
-            var ent = response.Value;
+            string requestBody = await new StreamReader(req.Body).ReadToEndAsync();
+            UpdateOrderStatusDto? dto;
+            try
+            {
+                dto = JsonSerializer.Deserialize<UpdateOrderStatusDto>(requestBody, new JsonSerializerOptions
+                {
+                    PropertyNameCaseInsensitive = true
+                });
+            }
+            catch (JsonException)
+            {
+                var badJson = req.CreateResponse(HttpStatusCode.BadRequest);
+                await badJson.WriteAsJsonAsync(new { error = "Invalid JSON body." });
+                return badJson;
+            }
 
-            ent["Status"] = newStatus;
-            await tableClient.UpdateEntityAsync(ent, ETag.All, TableUpdateMode.Replace);
+            if (dto == null || string.IsNullOrWhiteSpace(dto.Status))
+            {
+                var badStatus = req.CreateResponse(HttpStatusCode.BadRequest);
+                await badStatus.WriteAsJsonAsync(new { error = "Status is required." });
+                return badStatus;
+            }
 
-            return new OkObjectResult(new { status = "Order status updated successfully", orderId = orderId, newStatus = newStatus });
-        }
-        catch (RequestFailedException ex) when (ex.Status == 404)
-        {
-            return new NotFoundObjectResult(new { error = $"Order with ID '{orderId}' not found." });
+            var tableClient = new TableClient(_connectionString, OrdersTableName);
+            await tableClient.CreateIfNotExistsAsync();
+
+            try
+            {
+                OrderEntity? foundEntity = null;
+                await foreach (var entity in tableClient.QueryAsync<OrderEntity>(e => e.RowKey == orderId))
+                {
+                    foundEntity = entity;
+                    break;
+                }
+
+                if (foundEntity == null)
+                {
+                    var notFound = req.CreateResponse(HttpStatusCode.NotFound);
+                    await notFound.WriteAsJsonAsync(new { error = $"Order '{orderId}' not found." });
+                    return notFound;
+                }
+
+                foundEntity.Status = dto.Status.Trim();
+                await tableClient.UpdateEntityAsync(foundEntity, foundEntity.ETag, TableUpdateMode.Replace);
+
+                var ok = req.CreateResponse(HttpStatusCode.OK);
+                await ok.WriteAsJsonAsync(new
+                {
+                    message = "Order status updated.",
+                    orderId,
+                    partitionKey = foundEntity.PartitionKey,
+                    status = foundEntity.Status
+                });
+                return ok;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error updating status for order {OrderId}.", orderId);
+                var serverError = req.CreateResponse(HttpStatusCode.InternalServerError);
+                await serverError.WriteAsJsonAsync(new { error = "Failed to update order status." });
+                return serverError;
+            }
         }
     }
 }
