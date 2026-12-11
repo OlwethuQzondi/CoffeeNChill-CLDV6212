@@ -1,21 +1,50 @@
 ﻿{
   "info": {
-    "name": "CoffeeNChill Canteen API",
+    "name": "CoffeeNChill Functions API (Part 1 & Part 2 Updeated)",
+    "description": "Postman collection covering Menu CRUD, Staff Documents, and Order Queue/Lifecycle endpoints for CoffeeNChillFunctions. Authors: Olwethu Qiniso Zondi & Aphiwe Njabulo Ndlovu. References: Microsoft Learn Azure Functions & Storage Documentation (https://learn.microsoft.com/en-us/azure/azure-functions/dotnet-isolated-process-guide) and Postman Learning Center (https://learning.postman.com/docs/writing-scripts/test-scripts/).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
     {
       "key": "baseUrl",
-      "value": "http://localhost:7071/api",
+      "value": "http://localhost:7111/api",
+      "type": "string"
+    },
+    {
+      "key": "orderId",
+      "value": "ORD-TEST-001",
+      "type": "string"
+    },
+    {
+      "key": "fileName",
+      "value": "shift-roster.txt",
       "type": "string"
     }
   ],
   "item": [
     {
-      "name": "Menu Management",
+      "name": "Part 1 - Menu Items",
       "item": [
         {
           "name": "Create Menu Item",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status is 201 Created\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test(\"Response has SKU and Name\", function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.rowKey).to.eql(\"COF-001\");",
+                  "    pm.expect(json.name).to.eql(\"Flat White\");",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
           "request": {
             "method": "POST",
             "header": [
@@ -26,39 +55,99 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n    \"category\": \"Hot Drinks\",\n    \"sku\": \"COF-001\",\n    \"name\": \"Espresso\",\n    \"description\": \"Rich double shot espresso\",\n    \"price\": 25.00,\n    \"isAvailable\": true\n}"
+              "raw": "{\n  \"category\": \"Hot Drinks\",\n  \"sku\": \"COF-001\",\n  \"name\": \"Flat White\",\n  \"description\": \"Double espresso with steamed micro-foam milk\",\n  \"price\": 42.0,\n  \"isAvailable\": true\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/menu",
-              "host": [ "{{baseUrl}}" ],
-              "path": [ "menu" ]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "menu"
+              ]
             }
           }
         },
         {
           "name": "Get All Menu Items",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Returns array\", function () {",
+                  "    pm.expect(pm.response.json()).to.be.an(\"array\");",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
           "request": {
             "method": "GET",
             "url": {
               "raw": "{{baseUrl}}/menu",
-              "host": [ "{{baseUrl}}" ],
-              "path": [ "menu" ]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "menu"
+              ]
             }
           }
         },
         {
-          "name": "Get Menu Items By Category",
+          "name": "Get Menu Items by Category",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
           "request": {
             "method": "GET",
             "url": {
               "raw": "{{baseUrl}}/menu/category/Hot Drinks",
-              "host": [ "{{baseUrl}}" ],
-              "path": [ "menu", "category", "Hot Drinks" ]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "menu",
+                "category",
+                "Hot Drinks"
+              ]
             }
           }
         },
         {
           "name": "Update Menu Item",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Price updated\", function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.price).to.eql(45.0);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
           "request": {
             "method": "PUT",
             "header": [
@@ -69,50 +158,251 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n    \"price\": 28.00,\n    \"isAvailable\": true\n}"
+              "raw": "{\n  \"price\": 45.0,\n  \"isAvailable\": true\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/menu/Hot Drinks/COF-001",
-              "host": [ "{{baseUrl}}" ],
-              "path": [ "menu", "Hot Drinks", "COF-001" ]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "menu",
+                "Hot Drinks",
+                "COF-001"
+              ]
             }
           }
         },
         {
           "name": "Delete Menu Item",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status is 204 No Content\", function () {",
+                  "    pm.response.to.have.status(204);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
           "request": {
             "method": "DELETE",
             "url": {
               "raw": "{{baseUrl}}/menu/Hot Drinks/COF-001",
-              "host": [ "{{baseUrl}}" ],
-              "path": [ "menu", "Hot Drinks", "COF-001" ]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "menu",
+                "Hot Drinks",
+                "COF-001"
+              ]
             }
           }
         }
       ]
     },
     {
-      "name": "Staff Documents",
+      "name": "Part 1 - Staff Documents",
       "item": [
         {
+          "name": "Upload Staff Document",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status is 201 Created\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/plain"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "CoffeeNChill Barista Shift Roster - Morning Shift"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/documents/upload?fileName={{fileName}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documents",
+                "upload"
+              ],
+              "query": [
+                {
+                  "key": "fileName",
+                  "value": "{{fileName}}"
+                }
+              ]
+            }
+          }
+        },
+        {
           "name": "List Staff Documents",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Returns array\", function () {",
+                  "    pm.expect(pm.response.json()).to.be.an(\"array\");",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
           "request": {
             "method": "GET",
             "url": {
               "raw": "{{baseUrl}}/documents",
-              "host": [ "{{baseUrl}}" ],
-              "path": [ "documents" ]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documents"
+              ]
             }
           }
         },
         {
           "name": "Download Staff Document",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
           "request": {
             "method": "GET",
             "url": {
-              "raw": "{{baseUrl}}/documents/download/recipe-guide.pdf",
-              "host": [ "{{baseUrl}}" ],
-              "path": [ "documents", "download", "recipe-guide.pdf" ]
+              "raw": "{{baseUrl}}/documents/download/{{fileName}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documents",
+                "download",
+                "{{fileName}}"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Part 2 - Order Queue & Lifecycle",
+      "item": [
+        {
+          "name": "Enqueue Order (POST /api/orders/queue)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status is 202 Accepted\", function () {",
+                  "    pm.response.to.have.status(202);",
+                  "});",
+                  "pm.test(\"Order queued on order-processing-queue\", function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.queue).to.eql(\"order-processing-queue\");",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"orderId\": \"{{orderId}}\",\n  \"customerName\": \"Thandokuhle\",\n  \"selectedItemSKUs\": [\"COF-001\"],\n  \"totalPrice\": 42.0,\n  \"orderTimestamp\": \"2026-12-11T08:00:00Z\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/orders/queue",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "orders",
+                "queue"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update Order Status (PUT /api/orders/{orderId}/status)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Status updated\", function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.status).to.eql(\"Ready\");",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"Ready\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/orders/{{orderId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "orders",
+                "{{orderId}}",
+                "status"
+              ]
             }
           }
         }
